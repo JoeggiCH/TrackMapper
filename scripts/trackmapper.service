@@ -1,0 +1,24 @@
+# systemd user unit for the TrackMapper web service.
+#
+# install:
+#   mkdir -p ~/.config/systemd/user
+#   cp scripts/trackmapper.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now trackmapper
+#
+# logs:
+#   journalctl --user -u trackmapper -f
+
+[Unit]
+Description=TrackMapper web service
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/env python3 %h/repos/TrackMapper/server.py
+WorkingDirectory=%h/repos/TrackMapper
+Restart=on-failure
+# optional: password for the encrypted settings file
+#Environment=TRACKMAPPER_PASS=secret
+
+[Install]
+WantedBy=default.target

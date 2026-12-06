@@ -1,6 +1,14 @@
 cryptography==41.0.4
 folium==0.14.0
 pyproj==3.6.1
-PySimpleGUI==4.60.5
-PySimpleGUI==4.60.5
 Requests==2.31.0
+
+# desktop GUI (TrackMapper.pyw) only
+# NOTE: PySimpleGUI 4.x is no longer available on PyPI; to use the
+# legacy desktop GUI you must install it manually per its documentation
+# PySimpleGUI==4.60.5
+
+# local web service (server.py)
+fastapi>=0.110.0
+uvicorn[standard]>=0.29.0
+pydantic>=2.6.0

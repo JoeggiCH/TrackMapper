@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  launchd agent for the TrackMapper web service (macOS).
+
+  installed by scripts/install-macos.sh, which replaces the
+  @REPO@ placeholder with the actual repo path.
+
+  logs:
+    ~/.TrackMapper/server.log / server.err
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.trackmapper.web</string>
+
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/bin/env</string>
+    <string>python3</string>
+    <string>@REPO@/server.py</string>
+  </array>
+
+  <key>WorkingDirectory</key>
+  <string>@REPO@</string>
+
+  <key>RunAtLoad</key>
+  <true/>
+
+  <key>KeepAlive</key>
+  <true/>
+
+  <key>StandardOutPath</key>
+  <string>~/.TrackMapper/server.log</string>
+
+  <key>StandardErrorPath</key>
+  <string>~/.TrackMapper/server.err</string>
+</dict>
+</plist>

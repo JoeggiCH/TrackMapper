@@ -6,6 +6,11 @@ This python script
 - assembles a GeoJSON Feature Collection object containing all tracks
 - stores the assembled object
 
+The module is GUI-free: it can be driven by the desktop GUI
+(TrackMapper.pyw, via the module globals) or by the local web
+service (server.py / app/main.py, via the optional cfg argument
+and progress callback).
+
 BUGS: - error handling
 - what if files can't be written?
 - what if format of cache files is "wrong"
@@ -18,7 +23,6 @@ import json
 import pyproj
 from os.path import isfile,exists,expanduser
 from datetime import datetime, timedelta
-import PySimpleGUI as sg
 
 # The following variables are made global and are set prior to
 # exececuting ImportSchweizmobil()
@@ -55,7 +59,10 @@ outfp=expanduser('~')+'/Documents/python/TrackMapper/'
 opo=2
 
 # This is the schweizmobil.ch API prefix
-pre= 'https://map.schweizmobil.ch/api/'
+# note: the API used to live on map.schweizmobil.ch but moved to
+# schweizmobil.ch (same paths, same responses) - map.schweizmobil.ch
+# now returns 404 for the login call
+pre= 'https://schweizmobil.ch/api/'
 
 # username / password for schweizmobil.ch
 creds = json.dumps({
@@ -63,15 +70,48 @@ creds = json.dumps({
   "password": "password goes in here"
     })
 
-def Import_Schweizmobil():
+def Import_Schweizmobil(cfg=None, progress_cb=None):
+    """
+    Runs the import. Two ways to configure it:
+
+    - the module globals (Filter, outfp, opo, creds, debug), as used
+      by the desktop GUI (TrackMapper.pyw), and/or
+    - an optional dict "cfg" with any of the keys
+      "Filter", "outfp", "opo", "creds", "debug", which will be
+      copied into the module globals prior to execution
+      (used by the web service, app/main.py)
+
+    progress_cb: optional callable(done, total, message) reporting
+    progress; replaces the progress bar window of the early GUI versions.
+
+    Returns a summary dict:
+    {"ok": bool, "error": str|None, "included": int,
+     "total": int, "outfn": str}
+    """
+
+    def report(done, total, msg=""):
+        if progress_cb:
+            try:
+                progress_cb(done, total, msg)
+            except Exception:
+                pass
+
+    global SchweizmobCacheDir, Filter, outfp, opo, creds, debug
+
+    if cfg:
+        if "Filter" in cfg: Filter=cfg["Filter"]
+        if "outfp"  in cfg: outfp =cfg["outfp"]
+        if "opo"    in cfg: opo   =cfg["opo"]
+        if "creds"  in cfg: creds =cfg["creds"]
+        if "debug"  in cfg: debug =cfg["debug"]
+
+    error=None
 
     # The following variables are made global and are set inside
     # ImportSchweizmobil()
     # Because of this, the importer can not incluence what values
     # this module will use, but the importer can read the values
     # after invoking ImportSchweizmobil()
-
-    global SchweizmobCacheDir
     SchweizmobCacheDir='cache/schweizmobil.ch/'
 
     global trksfn
@@ -84,14 +124,27 @@ def Import_Schweizmobil():
     session = requests.Session()
     session.headers={}
 
+    error=None
+    warning=None
+
     try:
         #login
         response = session.post(pre+'4/login',data=creds)
 
         rst=response.status_code
-        ErrC=response.json()['loginErrorCode']
-        if (rst!=200 or ErrC!=200):
-            raise Exception (f"Authentication failed; ({rst}/{ErrC})")
+        # extract the login error code defensively - the response
+        # format is up to schweizmobil.ch and may change
+        try:
+            loginbody=response.json()
+            ErrC=loginbody.get('loginErrorCode')
+            ErrM=loginbody.get('loginErrorMsg', '')
+        except Exception:
+            ErrC=None
+            ErrM=response.text[:100]
+        if (rst!=200 or ErrC is None or ErrC!=200):
+            raise Exception (f"Authentication failed; ({rst}/{ErrC}) {ErrM}")
+
+        report(0, 0, "logged in to schweizmobil.ch")
 
         # fetch the list of tracks
         response = session.get(pre+'5/tracks')
@@ -115,17 +168,16 @@ def Import_Schweizmobil():
             fi=open(trksfn,mode="r")
             tracks=json.load(fi)
             fi.close()
-        except:
+            warning=f"API unreachable, continuing from cached tracks response ({e})"
+        except Exception as e2:
             print ("No cache file - giving up !")
-            return
+            return {"ok":False,
+                    "error":f"schweizmobil.ch API problem ({e}); "
+                            f"no cache file available either ({e2})",
+                    "included":0, "total":0, "outfn":outfn}
 
-    # setup progress bar
-    # layout the form
-    layout = [[sg.Text(f'Processing {len(tracks)} tracks')],
-              [sg.ProgressBar(max_value=len(tracks), orientation='h', size=(20, 20), key='progress')]]
-
-    window = sg.Window('Progress', layout, finalize=True)
-    progress_bar = window['progress']
+    total=len(tracks)
+    report(0, total, f'Processing {total} tracks')
 
     # setup transformer object to transform
     # Swiss LV03 coordinates used by schweizmobil.ch to WGS84
@@ -138,13 +190,16 @@ def Import_Schweizmobil():
 
     k=0
     included=0
+    filtered=0      # excluded by one of the Filter criteria
+    nodata=0        # skipped because data from the API was incomplete
+
     # process each track in the tracks reponse
     if debug>0: print("Start fetching track details")
     for i in tracks:
         if ((debug>1) and (k==20)): break
         k=k+1
-        progress_bar.update_bar(k)
         iid=i['id']
+        report(k, total, f"track {iid} ({k}/{total})")
         ts=i['modified_at'].replace(":", "" )
         trkn=f'{outfp}{SchweizmobCacheDir}track {iid}-{ts}.geojson'
 
@@ -156,9 +211,11 @@ def Import_Schweizmobil():
             # API call to fetch the track detail
             response = session.get(pre+'4/tracks/'+str(iid))
             if response.status_code!=200:
-                print (f'API call to obtain details on track {iid}\
-                    failed with status {response.status_code}')
-                return
+                msg=(f'API call to obtain details on track {iid} '
+                     f'failed with status {response.status_code}')
+                print (msg)
+                return {"ok":False, "error":msg,
+                        "included":included, "total":total, "outfn":outfn}
             if debug>1: print (f"Track API call for {iid} successful")
 
             # prepare the dict "track" from response
@@ -220,31 +277,37 @@ def Import_Schweizmobil():
         except Exception as e:
             if debug>0: print (f'Track {iid}: properties incomplete - skipping')
             print(str(e))
+            nodata+=1
             continue
 
         # Check against Filter values related to the properties (not the coordinates)
         if (minutes<int(Filter["MinDuration"]) or minutes>int(Filter["MaxDuration"])):
             if debug>1: print (f"skipping track {iid} because of duration filter")
+            filtered+=1
             continue
 
         x=round(props['meta']['length'])/1000
         if (x<float(Filter["MinLength"]) or x>float(Filter["MaxLength"])):
             if debug>1: print (f"skipping track {iid} because of length filter")
+            filtered+=1
             continue
 
         x=round(props['meta']['totalup'])
         if (x<float(Filter["MinUp"]) or x>float(Filter["MaxUp"])):
             if debug>1: print (f"skipping track {iid} because of Total up filter")
+            filtered+=1
             continue
 
         if Filter["Nincludes"]:
             if not Filter["Nincludes"].lower() in i["name"].lower():
                 if debug>1: print (f"skipping track {iid} because of Name includes filter")
+                filtered+=1
                 continue
 
         if Filter["Nexcludes"]:
             if Filter["Nexcludes"].lower() in i["name"].lower():
                 if debug>1: print (f"skipping track {iid} because of Name excludes filter")
+                filtered+=1
                 continue
 
         mminf=datetime.strptime(Filter["MinMdate"],'%d/%m/%Y')
@@ -252,6 +315,7 @@ def Import_Schweizmobil():
         if mstmp<mminf or mstmp>mmaxf:
             if debug>1:
                 print (f"skipping track {iid} because of modified date filter")
+            filtered+=1
             continue
 
         if (props['userdate']!="null" and props['userdate']!=None):
@@ -260,19 +324,23 @@ def Import_Schweizmobil():
             if ustmp<mminf or ustmp>mmaxf:
                 if debug>1:
                     print (f"skipping track {iid} because of user date filter")
+                filtered+=1
                 continue
 
         if Filter["id"]:
             if str(i["id"])!=Filter["id"]:
                 if debug>1: print (f"skipping track {iid} because of id filter")
+                filtered+=1
                 continue
 
         if (i['timetype']=="wander") and (not Filter["hike"]):
             if debug>1: print (f"skipping track {iid} because of track type filter")
+            filtered+=1
             continue
 
         if (i['timetype']=="velo") and (not Filter["bike"]):
             if debug>1: print (f"skipping track {iid} because of track type filter")
+            filtered+=1
             continue
 
         # transform/reformat coordinates, find enclosing rectangle etc
@@ -284,6 +352,7 @@ def Import_Schweizmobil():
             via=json.loads(props["via_points"])
         except:
             if debug>0: print (f'Track {iid}: no via data - skipping')
+            nodata+=1
             continue
 
         # find the coordinates of the rectangle enclosing
@@ -345,6 +414,7 @@ def Import_Schweizmobil():
                     (j[1],j[0])=trafo.transform(j[0],j[1])
             except:
                 if debug>0: print (f'Track {iid}: no Geometry.Coordinates data - skipping')
+                nodata+=1
                 continue
 
             feature={
@@ -358,9 +428,6 @@ def Import_Schweizmobil():
             geo['features'].append(feature)
             included+=1
 
-    # close the progress bar window
-    window.close()
-
     if geo['features']!=[]:
         if debug>0:
             match opo:
@@ -368,7 +435,8 @@ def Import_Schweizmobil():
                 case 1: print ("Output includes via coordinates")
                 case 2: print ("Output includes full track coordinates")
                 case _: print ("Unsupported opo parameter value - no track/features written")
-            print (f"Included {included} of {len(tracks)} tracks")
+            print (f"Included {included} of {len(tracks)} tracks "
+                   f"({filtered} filtered out, {nodata} without usable data)")
 
         f=open(f'{outfn}',mode="w")
         if debug<2:
@@ -380,3 +448,14 @@ def Import_Schweizmobil():
         if debug>0: print(f"GeoJSON with schweizmobil.ch tracks written: {outfn}")
     else:
         print("\nAfter filtering there were no more tracks, map not updated!\n")
+
+    report(total, total, "done")
+
+    return {"ok": error is None,
+            "error": error,
+            "warning": warning,
+            "included": included,
+            "total": total,
+            "filtered_out": filtered,
+            "no_data": nodata,
+            "outfn": outfn}

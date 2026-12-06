@@ -10,6 +10,40 @@ So, this project ..
 I developed and tested this code (a little) under Windows. 
 I also did an installation under a local Ubuntu and the code worked. However, I had to install tkinter separately as a binary and pySimpleGUI required an extra registration/licensing step.
 
+## Two frontends: desktop GUI and local web service
+
+The same core logic can be driven in two ways:
+
+1. **Desktop GUI** (`python3 TrackMapper.pyw`) - the original PySimpleGUI application (see below).
+2. **Local web service** (`python3 server.py`) - a FastAPI service that serves a small web frontend and a REST API. This avoids tkinter and PySimpleGUI entirely.
+
+### Run as a local web service
+
+```
+pip3 install -r requirements.txt   # PySimpleGUI not needed for the web service
+python3 server.py
+```
+
+Then open **http://localhost:8000/** - the page offers
+
+- the track filter panel (duration, length, meters uphill, name includes/excludes, bounding box, dates, track id, hike/bike); the form values are applied when fetching, ```Reset to defaults``` restores the default values in the form
+- the track output mode (Bounding box / Vias / Detailed tracks)
+- ```Fetch Data``` - runs the import in the background and shows a progress bar and a log
+- the resulting map (leaflet, same basemaps and track styling as the folium-generated map.html)
+- ```Settings``` - schweizmobil.ch credentials and data folder; credentials are stored encrypted in ```~/.TrackMapper/trackmapper.conf```
+
+The password for the encrypted settings file can be given with ```--password``` or the ```TRACKMAPPER_PASS``` environment variable; by default the "empty password" is used, same as the desktop GUI. The service binds to ```127.0.0.1``` only, so your credentials stay on your machine.
+
+To run the service permanently:
+
+- **macOS:** ```scripts/install-macos.sh``` installs a launchd agent (starts at login, restarted on crash, logs in ```~/.TrackMapper/server.log```)
+- **Linux:** ```scripts/install-linux.sh``` installs a systemd user unit (logs via ```journalctl --user -u trackmapper```)
+- **any platform, manually:** ```scripts/run_trackmapper.sh```
+
+The REST API (used by the frontend, but also usable directly) is documented at http://localhost:8000/docs: ```/api/settings```, ```/api/filter```, ```/api/fetch```, ```/api/status```, ```/api/log```, ```/api/tracks.geojson```.
+
+### Desktop GUI (original version)
+
 Please use ```python3 TrackMapper.pyw``` to start
 - The button ```Set Filter``` brings up a window with filter criteria, which the code will apply to fetch track data from schweizmobil.ch
 - The button ```Fetch Data & Apply Filter``` connects to schweizmobil.ch, obtains the track data - based on the filtering criteria - and creates a local map.html file

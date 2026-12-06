@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TrackMapper</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <div id="sidebar">
+    <h1>Track<span>Mapper</span></h1>
+
+    <!-- ============ filter panel ============ -->
+    <section id="filter-panel">
+      <h2>schweizmobil.ch</h2>
+
+      <details open>
+        <summary>Filter</summary>
+        <form id="filter-form" autocomplete="off">
+          <div class="grid">
+            <label for="MinDuration">Min duration [min]</label>
+            <input id="MinDuration" type="number" step="any">
+            <label for="MaxDuration">Max duration [min]</label>
+            <input id="MaxDuration" type="number" step="any">
+
+            <label for="MinLength">Min length [km]</label>
+            <input id="MinLength" type="number" step="any">
+            <label for="MaxLength">Max length [km]</label>
+            <input id="MaxLength" type="number" step="any">
+
+            <label for="MinUp">Min meters uphill</label>
+            <input id="MinUp" type="number" step="any">
+            <label for="MaxUp">Max meters uphill</label>
+            <input id="MaxUp" type="number" step="any">
+
+            <label for="Nincludes">Name includes</label>
+            <input id="Nincludes" type="text">
+            <label for="Nexcludes">Name excludes</label>
+            <input id="Nexcludes" type="text">
+
+            <label for="MinLon">Min longitude</label>
+            <input id="MinLon" type="number" step="any">
+            <label for="MaxLon">Max longitude</label>
+            <input id="MaxLon" type="number" step="any">
+
+            <label for="MinLat">Min latitude</label>
+            <input id="MinLat" type="number" step="any">
+            <label for="MaxLat">Max latitude</label>
+            <input id="MaxLat" type="number" step="any">
+
+            <label for="MinMdate">Min mod. date</label>
+            <input id="MinMdate" type="date">
+            <label for="MaxMdate">Max mod. date</label>
+            <input id="MaxMdate" type="date">
+
+            <label for="MinUdate">Min user date</label>
+            <input id="MinUdate" type="date">
+            <label for="MaxUdate">Max user date</label>
+            <input id="MaxUdate" type="date">
+
+            <label for="id">Track id</label>
+            <input id="id" type="text">
+
+            <label class="check"><input id="hike" type="checkbox"> Hike</label>
+            <label class="check"><input id="bike" type="checkbox"> Bike</label>
+          </div>
+          <div class="btnrow">
+            <button type="button" id="btn-reset">Reset to defaults</button>
+          </div>
+        </form>
+      </details>
+
+      <details open>
+        <summary>Track output</summary>
+        <div id="opo-group" class="radio-group">
+          <label class="check"><input type="radio" name="opo" value="0"> Bounding box</label>
+          <label class="check"><input type="radio" name="opo" value="1"> Vias</label>
+          <label class="check"><input type="radio" name="opo" value="2" checked> Detailed tracks</label>
+        </div>
+        <div class="btnrow">
+          <button type="button" id="btn-fetch">Fetch Data</button>
+        </div>
+      </details>
+    </section>
+
+    <!-- ============ status panel ============ -->
+    <section id="status-panel">
+      <div id="status-line">ready</div>
+      <div id="progress-wrap" hidden>
+        <div id="progress-bar"></div>
+      </div>
+      <pre id="log" hidden></pre>
+      <button type="button" id="btn-log" class="linkbtn">show log</button>
+      <div id="error-line" hidden></div>
+    </section>
+
+    <!-- ============ links ============ -->
+    <section id="links-panel">
+      <a href="https://map.schweizmobil.ch/" target="_blank">schweizmobil.ch</a>
+      <button type="button" id="btn-settings" class="linkbtn">Settings</button>
+    </section>
+
+    <!-- ============ settings panel ============ -->
+    <section id="settings-panel" hidden>
+      <h2>Settings</h2>
+      <form id="settings-form" autocomplete="off">
+        <div class="grid">
+          <label for="sm_username">username</label>
+          <input id="sm_username" type="text">
+          <label for="sm_password">password</label>
+          <input id="sm_password" type="password" placeholder="(unchanged)">
+          <label for="data_path">data folder</label>
+          <input id="data_path" type="text">
+        </div>
+        <div class="btnrow">
+          <button type="submit">Save Settings</button>
+        </div>
+        <p class="hint">Credentials are stored encrypted in
+          <code>~/.TrackMapper/trackmapper.conf</code>.</p>
+      </form>
+    </section>
+  </div>
+
+  <div id="map"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
