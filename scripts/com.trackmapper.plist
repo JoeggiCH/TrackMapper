@@ -17,8 +17,7 @@
 
   <key>ProgramArguments</key>
   <array>
-    <string>/usr/bin/env</string>
-    <string>python3</string>
+    <string>@REPO@/.venv/bin/python</string>
     <string>@REPO@/server.py</string>
   </array>
 

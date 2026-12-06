@@ -14,7 +14,7 @@ Description=TrackMapper web service
 After=network-online.target
 
 [Service]
-ExecStart=/usr/bin/env python3 %h/repos/TrackMapper/server.py
+ExecStart=%h/repos/TrackMapper/.venv/bin/python %h/repos/TrackMapper/server.py
 WorkingDirectory=%h/repos/TrackMapper
 Restart=on-failure
 # optional: password for the encrypted settings file
